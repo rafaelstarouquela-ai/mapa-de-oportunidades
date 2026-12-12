@@ -98,7 +98,11 @@ async function fetchOverpass(area) {
   const overpassQuery = [
     "[out:json][timeout:35];",
     boundary,
+    "(",
     `nwr["amenity"="restaurant"]["name"]["contact:whatsapp"]${noWebsite}${filter};`,
+    `nwr["amenity"="restaurant"]["name"]["contact:phone"]${noWebsite}${filter};`,
+    `nwr["amenity"="restaurant"]["name"]["phone"]${noWebsite}${filter};`,
+    ");",
     "out center 2000;",
   ].join("");
 
@@ -146,11 +150,21 @@ function extractPlaces(overpassData, area) {
   const uniquePlaces = new Map();
   for (const element of overpassData.elements || []) {
     const tags = element.tags || {};
-    const whatsapp = tags["contact:whatsapp"] || "";
-    const phone = whatsapp.split(";")[0].trim();
-    const phoneDigits = phone.replace(/\D/g, "");
+    const phoneContact = [
+      { value: tags["contact:whatsapp"], hasWhatsapp: true },
+      { value: tags["contact:phone"], hasWhatsapp: false },
+      { value: tags.phone, hasWhatsapp: false },
+    ]
+      .map((contact) => {
+        const phone = (contact.value || "").split(";")[0].trim();
+        const digits = phone.replace(/\D/g, "");
+        return digits.length >= 8 && digits.length <= 15
+          ? { phone, phoneDigits: digits, hasWhatsapp: contact.hasWhatsapp }
+          : null;
+      })
+      .find(Boolean);
     const hasWebsite = Boolean(tags.website || tags["contact:website"] || tags.url || tags["contact:url"]);
-    if (!tags.name || hasWebsite || !whatsapp || phoneDigits.length < 8 || phoneDigits.length > 15) continue;
+    if (!tags.name || hasWebsite || !phoneContact) continue;
 
     const addressParts = [
       [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean).join(", "),
@@ -169,8 +183,8 @@ function extractPlaces(overpassData, area) {
       id: `${element.type}/${element.id}`,
       name: tags.name,
       address: addressParts.join(", ") || area.name,
-      phone,
-      hasWhatsapp: true,
+      phone: phoneContact.phone,
+      hasWhatsapp: phoneContact.hasWhatsapp,
       cuisine: tags.cuisine || "",
       openingHours: tags.opening_hours || "",
       hasOrdering,
@@ -178,11 +192,19 @@ function extractPlaces(overpassData, area) {
       mapsUrl: `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`,
       osmUrl: `https://www.openstreetmap.org/${element.type}/${element.id}`,
     };
-    const existing = uniquePlaces.get(phoneDigits);
-    if (!existing || place.score > existing.score) uniquePlaces.set(phoneDigits, place);
+    const existing = uniquePlaces.get(phoneContact.phoneDigits);
+    if (
+      !existing ||
+      (place.hasWhatsapp && !existing.hasWhatsapp) ||
+      (place.hasWhatsapp === existing.hasWhatsapp && place.score > existing.score)
+    ) {
+      uniquePlaces.set(phoneContact.phoneDigits, place);
+    }
   }
 
-  return [...uniquePlaces.values()].sort((a, b) => b.score - a.score);
+  return [...uniquePlaces.values()].sort(
+    (a, b) => Number(b.hasWhatsapp) - Number(a.hasWhatsapp) || b.score - a.score
+  );
 }
 
 async function searchOpenStreetMap(query) {
@@ -280,7 +302,9 @@ function renderPlace(place) {
   phoneTag.textContent = `☎ ${place.phone}`;
   const whatsappTag = document.createElement("span");
   whatsappTag.className = "tag tag-phone";
-  whatsappTag.textContent = "WhatsApp informado no OSM";
+  whatsappTag.textContent = place.hasWhatsapp
+    ? "WhatsApp informado no OSM"
+    : "Telefone público; WhatsApp não confirmado";
   tags.append(siteTag, phoneTag, whatsappTag);
   if (place.cuisine) {
     const cuisineTag = document.createElement("span");
@@ -317,8 +341,13 @@ function renderPlace(place) {
   whatsapp.href = `https://wa.me/${digitsForWhatsApp(place.phone)}`;
   whatsapp.target = "_blank";
   whatsapp.rel = "noopener noreferrer";
-  whatsapp.textContent = "↗ WhatsApp";
-  whatsapp.setAttribute("aria-label", `Tentar contato com ${place.name} pelo WhatsApp`);
+  whatsapp.textContent = place.hasWhatsapp ? "↗ WhatsApp" : "↗ Testar WhatsApp";
+  whatsapp.setAttribute(
+    "aria-label",
+    place.hasWhatsapp
+      ? `Tentar contato com ${place.name} pelo WhatsApp`
+      : `Testar se o telefone de ${place.name} está disponível no WhatsApp; não confirmado`
+  );
   const maps = document.createElement("a");
   maps.className = "maps-link";
   maps.href = place.mapsUrl;
@@ -378,7 +407,9 @@ function updateResultsSummary() {
   const expansionWarning = currentSearchInfo.expansionError
     ? ` A busca estadual não pôde ser concluída: ${currentSearchInfo.expansionError}.`
     : "";
-  summaryElement.textContent = `Exibindo ${visiblePlaceCount} de ${placeCount} restaurantes encontrados ${coverage}. O WhatsApp está listado no OSM, mas o número não foi validado como conta ativa.${expansionWarning}`;
+  const whatsappCount = currentPlaces.filter((place) => place.hasWhatsapp).length;
+  const phoneOnlyCount = placeCount - whatsappCount;
+  summaryElement.textContent = `Exibindo ${visiblePlaceCount} de ${placeCount} restaurantes encontrados ${coverage}: ${whatsappCount} com WhatsApp listado e ${phoneOnlyCount} com telefone público sem confirmação de WhatsApp. Nenhum número foi validado como conta ativa.${expansionWarning}`;
   summaryElement.hidden = placeCount === 0;
   loadMoreButton.hidden = nextPlaceIndex >= placeCount;
   if (!loadMoreButton.hidden) {
@@ -440,7 +471,7 @@ form.addEventListener("submit", async (event) => {
         ? "Você já marcou todos os restaurantes desta busca como contatados."
         : searchResult.expansionError
           ? `Não foi possível concluir a busca em todo o estado: ${searchResult.expansionError}. Tente novamente mais tarde.`
-          : "Nenhum restaurante com WhatsApp informado e sem site listado foi encontrado na cidade nem no restante do estado no OpenStreetMap.";
+          : "Nenhum restaurante sem site listado com telefone público foi encontrado na cidade nem no restante do estado no OpenStreetMap.";
       showMessage(emptyText, "empty-state");
       return;
     }

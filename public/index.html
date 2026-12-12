@@ -22,7 +22,7 @@
           <p class="eyebrow"><span class="eyebrow-line"></span> ENCONTRE SEU PRÓXIMO CLIENTE</p>
           <h1>Negócios locais.<br><span>Novas oportunidades.</span></h1>
           <p class="hero-description">
-            Encontre restaurantes sem site cadastrado e com WhatsApp listado no OpenStreetMap.
+            Encontre restaurantes sem site cadastrado e com telefone público no OpenStreetMap.
           </p>
         </div>
         <div class="hero-stamp" aria-hidden="true">
@@ -36,7 +36,7 @@
           <div class="search-icon" aria-hidden="true">⌕</div>
           <div>
             <h2>Onde vamos procurar?</h2>
-            <p>Exibimos restaurantes com WhatsApp informado no OpenStreetMap. Se houver menos de 100 na cidade, ampliamos para o estado.</p>
+            <p>Incluímos telefones públicos e WhatsApps listados no OpenStreetMap. Telefones sem WhatsApp explícito aparecem como não confirmados. Se houver menos de 100 na cidade, ampliamos para o estado.</p>
           </div>
         </div>
         <form id="search-form">
@@ -66,7 +66,7 @@
         <div id="message" class="message empty-state">
           <span class="empty-icon" aria-hidden="true">⌖</span>
           <strong>Seu próximo cliente pode estar por perto.</strong>
-          <span>Busque uma cidade para encontrar restaurantes sem site listado e com WhatsApp informado no OSM.</span>
+          <span>Busque uma cidade para encontrar restaurantes sem site listado e com telefone público no OSM.</span>
         </div>
         <div id="results" class="results-grid"></div>
         <p id="results-summary" class="results-summary" hidden></p>
@@ -75,7 +75,7 @@
 
       <aside class="score-note">
         <span class="note-icon" aria-hidden="true">i</span>
-        <p><strong>Como funciona a prioridade?</strong> Só entram fichas com WhatsApp informado e sem site cadastrado no OpenStreetMap. O perfil considera horário, endereço, tipo de cozinha e delivery/retirada para ordenar oportunidades; não prevê intenção de compra. Dados colaborativos podem estar incompletos ou desatualizados, e um WhatsApp cadastrado não garante que o número ainda esteja ativo. “Já contatei” salva o histórico neste navegador e oculta esses restaurantes nas próximas buscas.</p>
+        <p><strong>Como funciona a prioridade?</strong> Só entram fichas com telefone público e sem site cadastrado no OpenStreetMap. WhatsApps informados no OSM são identificados; os demais telefones aparecem como não confirmados. O perfil considera horário, endereço, tipo de cozinha e delivery/retirada para ordenar oportunidades; não prevê intenção de compra. Dados colaborativos podem estar incompletos ou desatualizados, e nenhum número é validado como conta ativa. “Já contatei” salva o histórico neste navegador e oculta esses restaurantes nas próximas buscas.</p>
       </aside>
     </main>
 
@@ -83,6 +83,6 @@
       <span>MAPA DE OPORTUNIDADES</span>
       <span>Dados © contribuidores do OpenStreetMap · Sem chave de API</span>
     </footer>
-    <script src="./app.js?v=2" defer></script>
+    <script src="./app.js?v=3" defer></script>
   </body>
 </html>
