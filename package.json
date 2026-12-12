@@ -1,0 +1,12 @@
+{
+  "name": "mapa-de-oportunidades",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Busca restaurantes usando dados abertos do OpenStreetMap",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
