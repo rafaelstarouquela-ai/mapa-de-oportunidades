@@ -121,7 +121,11 @@ async function searchRestaurants(location) {
   const query = [
     "[out:json][timeout:35];",
     boundary,
+    "(",
     `nwr["amenity"="restaurant"]["name"]["contact:whatsapp"]${noWebsite}${regionFilter};`,
+    `nwr["amenity"="restaurant"]["name"]["contact:phone"]${noWebsite}${regionFilter};`,
+    `nwr["amenity"="restaurant"]["name"]["phone"]${noWebsite}${regionFilter};`,
+    ");",
     "out center 200;",
   ].join("");
   let overpassData;
@@ -169,14 +173,21 @@ async function searchRestaurants(location) {
   const places = (overpassData.elements || [])
     .map((element) => {
       const tags = element.tags || {};
-      const whatsapp = tags["contact:whatsapp"] || "";
-      const whatsappDigits = whatsapp.replace(/\D/g, "");
-      const phone = whatsappDigits.length >= 8
-        ? whatsapp
-        : tags["contact:phone"] || tags.phone || "";
-      const phoneDigits = phone.split(";")[0].replace(/\D/g, "");
+      const phoneContact = [
+        { value: tags["contact:whatsapp"], hasWhatsapp: true },
+        { value: tags["contact:phone"], hasWhatsapp: false },
+        { value: tags.phone, hasWhatsapp: false },
+      ]
+        .map((contact) => {
+          const phone = (contact.value || "").split(";")[0].trim();
+          const digits = phone.replace(/\D/g, "");
+          return digits.length >= 8 && digits.length <= 15
+            ? { phone, phoneDigits: digits, hasWhatsapp: contact.hasWhatsapp }
+            : null;
+        })
+        .find(Boolean);
       const hasWebsite = Boolean(tags.website || tags["contact:website"] || tags.url || tags["contact:url"]);
-      if (!tags.name || hasWebsite || !whatsapp || phoneDigits.length < 8) return null;
+      if (!tags.name || hasWebsite || !phoneContact) return null;
 
       const addressParts = [
         [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean).join(", "),
@@ -196,8 +207,8 @@ async function searchRestaurants(location) {
         id: `${element.type}/${element.id}`,
         name: tags.name,
         address: addressParts.join(", ") || area.name,
-        phone,
-        hasWhatsapp: true,
+        phone: phoneContact.phone,
+        hasWhatsapp: phoneContact.hasWhatsapp,
         cuisine: tags.cuisine || "",
         openingHours: tags.opening_hours || "",
         hasOrdering,
@@ -213,10 +224,18 @@ async function searchRestaurants(location) {
     const whatsappDigits = place.phone.split(";")[0].replace(/\D/g, "");
     const dedupeKey = whatsappDigits;
     const existing = uniquePlaces.get(dedupeKey);
-    if (!existing || place.score > existing.score) uniquePlaces.set(dedupeKey, place);
+    if (
+      !existing ||
+      (place.hasWhatsapp && !existing.hasWhatsapp) ||
+      (place.hasWhatsapp === existing.hasWhatsapp && place.score > existing.score)
+    ) {
+      uniquePlaces.set(dedupeKey, place);
+    }
   }
 
-  const sortedPlaces = [...uniquePlaces.values()].sort((a, b) => b.score - a.score);
+  const sortedPlaces = [...uniquePlaces.values()].sort(
+    (a, b) => Number(b.hasWhatsapp) - Number(a.hasWhatsapp) || b.score - a.score
+  );
 
   cacheSet(searchCache, cacheKey, sortedPlaces, 10 * 60 * 1000);
   return sortedPlaces;

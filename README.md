@@ -1,12 +1,12 @@
 # Mapa de Oportunidades
 
-Busca restaurantes com WhatsApp informado e sem site cadastrado no OpenStreetMap. Não é necessária chave de API nem conta paga. A aplicação consulta os serviços públicos do Nominatim (para localizar a cidade) e do Overpass API (para consultar os dados do OpenStreetMap).
+Busca restaurantes com telefone público ou WhatsApp informado e sem site cadastrado no OpenStreetMap. Telefones sem WhatsApp explicitamente listado são identificados como não confirmados. Não é necessária chave de API nem conta paga. A aplicação consulta os serviços públicos do Nominatim (para localizar a cidade) e do Overpass API (para consultar os dados do OpenStreetMap).
 
 ## Site público
 
 Acesse [Mapa de Oportunidades](https://rafaelstarouquela-ai.github.io/mapa-de-oportunidades/). No GitHub Pages, a busca roda no navegador e consulta diretamente os serviços públicos do OpenStreetMap; não é necessário instalar Node.js.
 
-Quando a cidade tiver menos de 100 fichas elegíveis, a busca é ampliada para todo o estado. Os resultados aparecem em lotes de até 100 com a opção “Carregar mais”. A quantidade não é garantida: só entram telefones de WhatsApp listados no OSM, e o cadastro não confirma que a conta esteja ativa.
+Quando a cidade tiver menos de 100 fichas elegíveis, a busca é ampliada para todo o estado. Os resultados aparecem em lotes de até 100 com a opção “Carregar mais”. A quantidade não é garantida: só entram telefones listados no OSM, e nenhum número é validado como conta ativa no WhatsApp.
 
 ## Executar
 
@@ -18,7 +18,7 @@ Os serviços públicos podem impor limites de uso ou ficar temporariamente indis
 
 ## Sobre os dados
 
-Os dados do OpenStreetMap são colaborativos e podem estar ausentes ou desatualizados. “Sem site” significa apenas que não há site cadastrado na ficha do OSM; não prova que o restaurante não tenha site. A busca exige um valor `contact:whatsapp` com um número utilizável; isso indica apenas que o dado foi informado no OSM, não que o número ainda esteja ativo. Restaurantes que compartilham o mesmo WhatsApp aparecem uma única vez. O índice ordena por horário, endereço, tipo de cozinha e indicação de delivery/retirada — não estima intenção ou potencial de compra. A interface inclui links para o Google Maps e para a ficha do OpenStreetMap.
+Os dados do OpenStreetMap são colaborativos e podem estar ausentes ou desatualizados. “Sem site” significa apenas que não há site cadastrado na ficha do OSM; não prova que o restaurante não tenha site. A busca aceita valores utilizáveis em `contact:whatsapp`, `contact:phone` ou `phone`. Só o primeiro identifica um WhatsApp explicitamente listado; os outros são telefones públicos cujo suporte a WhatsApp não foi confirmado. Nenhum número é validado como conta ativa. Restaurantes que compartilham o mesmo telefone aparecem uma única vez, priorizando a ficha que informa WhatsApp explicitamente. O índice ordena por horário, endereço, tipo de cozinha e indicação de delivery/retirada — não estima intenção ou potencial de compra. A interface inclui links para o Google Maps e para a ficha do OpenStreetMap.
 
 O botão “Já contatei” grava o ID do restaurante no armazenamento local do navegador e oculta esse restaurante nas próximas buscas nesse navegador.
 
