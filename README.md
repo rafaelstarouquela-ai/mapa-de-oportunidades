@@ -2,6 +2,10 @@
 
 Busca restaurantes com WhatsApp informado e sem site cadastrado no OpenStreetMap. Não é necessária chave de API nem conta paga. A aplicação consulta os serviços públicos do Nominatim (para localizar a cidade) e do Overpass API (para consultar os dados do OpenStreetMap).
 
+## Site público
+
+Acesse [Mapa de Oportunidades](https://rafaelstarouquela-ai.github.io/mapa-de-oportunidades/). No GitHub Pages, a busca roda no navegador e consulta diretamente os serviços públicos do OpenStreetMap; não é necessário instalar Node.js.
+
 ## Executar
 
 - Requer Node.js 18 ou superior e acesso à internet.
