@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f7f4">
     <title>Mapa de Oportunidades</title>
-    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./styles.css?v=2">
   </head>
   <body>
     <header class="topbar">
@@ -36,7 +36,7 @@
           <div class="search-icon" aria-hidden="true">⌕</div>
           <div>
             <h2>Onde vamos procurar?</h2>
-            <p>Exibimos somente restaurantes com WhatsApp informado no OpenStreetMap.</p>
+            <p>Exibimos restaurantes com WhatsApp informado no OpenStreetMap. Se houver menos de 100 na cidade, ampliamos para o estado.</p>
           </div>
         </div>
         <form id="search-form">
@@ -69,6 +69,8 @@
           <span>Busque uma cidade para encontrar restaurantes sem site listado e com WhatsApp informado no OSM.</span>
         </div>
         <div id="results" class="results-grid"></div>
+        <p id="results-summary" class="results-summary" hidden></p>
+        <button id="load-more" class="load-more" type="button" hidden>Carregar mais 100</button>
       </section>
 
       <aside class="score-note">
@@ -81,6 +83,6 @@
       <span>MAPA DE OPORTUNIDADES</span>
       <span>Dados © contribuidores do OpenStreetMap · Sem chave de API</span>
     </footer>
-    <script src="./app.js?v=1a9a0e60" defer></script>
+    <script src="./app.js?v=2" defer></script>
   </body>
 </html>

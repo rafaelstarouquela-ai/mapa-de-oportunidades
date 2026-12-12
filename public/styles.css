@@ -136,6 +136,11 @@ h1 span { color: var(--green); }
 #result-count { color: #8a958e; font-size: 13px; font-weight: 500; }
 .sort-label { margin-bottom: 2px; color: #89938d; font-size: 10px; }
 .sort-label strong { color: #5c6e61; font-weight: 600; }
+.results-summary { margin: 13px 0 0; color: #78827d; font-size: 11px; line-height: 1.6; text-align: center; }
+.load-more { display: block; min-width: 190px; padding: 11px 18px; margin: 17px auto 0; border: 1px solid #cddacf; border-radius: 7px; color: var(--green-dark); background: white; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.load-more:hover { border-color: var(--green); background: var(--green-pale); }
+.load-more:disabled { opacity: .65; cursor: wait; }
+.load-more[hidden] { display: none; }
 .message { display: flex; min-height: 150px; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 25px; border: 1px dashed #dfe6df; border-radius: 12px; color: #7d8981; text-align: center; font-size: 12px; line-height: 1.6; }
 .message[hidden] { display: none; }
 .message strong { color: #526358; font-family: Manrope, sans-serif; font-size: 14px; }

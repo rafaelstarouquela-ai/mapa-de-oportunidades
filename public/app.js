@@ -4,12 +4,26 @@ const searchButton = document.querySelector("#search-button");
 const resultsElement = document.querySelector("#results");
 const messageElement = document.querySelector("#message");
 const countElement = document.querySelector("#result-count");
+const summaryElement = document.querySelector("#results-summary");
+const loadMoreButton = document.querySelector("#load-more");
 const contactedStorageKey = "mapa-oportunidades-contatados";
+const PAGE_SIZE = 100;
+const MINIMUM_RESULTS = 100;
+const OVERPASS_ENDPOINTS = [
+  "https://ovp.dresel.systems/api-sa/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+  "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+];
 let contactedIds = new Set();
 const geocodeCache = new Map();
 const searchCache = new Map();
 let lastGeocodeRequestAt = 0;
 let geocodeQueue = Promise.resolve();
+let currentPlaces = [];
+let nextPlaceIndex = 0;
+let visiblePlaceCount = 0;
+let availablePlaceCount = 0;
+let currentSearchInfo = { areaLabel: "", expanded: false };
 
 function normalizeText(value) {
   return value
@@ -33,6 +47,7 @@ async function geocodeLocation(location) {
     url.searchParams.set("q", location);
     url.searchParams.set("format", "jsonv2");
     url.searchParams.set("limit", "1");
+    url.searchParams.set("addressdetails", "1");
     const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error(`O serviço de localização respondeu com HTTP ${response.status}.`);
 
@@ -54,6 +69,9 @@ async function geocodeLocation(location) {
       name: result.display_name,
       osmType: result.osm_type,
       osmId: Number(result.osm_id),
+      latitude: Number(result.lat),
+      longitude: Number(result.lon),
+      address: result.address || {},
     };
     geocodeCache.set(cacheKey, area);
     return area;
@@ -62,33 +80,31 @@ async function geocodeLocation(location) {
   return geocodeTask;
 }
 
-async function searchOpenStreetMap(query) {
-  const searchMatch = query.match(/^restaurantes?\s+em\s+(.+)$/i);
-  if (!searchMatch) throw new Error("Use o formato “Restaurantes em cidade, estado”.");
-
-  const location = searchMatch[1].trim();
-  const cacheKey = normalizeText(location);
-  if (searchCache.has(cacheKey)) return searchCache.get(cacheKey);
-
-  const area = await geocodeLocation(location);
-  const bbox = `${area.south},${area.west},${area.north},${area.east}`;
+function getAreaFilter(area) {
   const hasBoundaryRelation = area.osmType === "relation" && Number.isSafeInteger(area.osmId);
-  const boundary = hasBoundaryRelation ? `area(${3600000000 + area.osmId})->.searchArea;` : "";
-  const regionFilter = hasBoundaryRelation ? "(area.searchArea)" : `(${bbox})`;
+  if (hasBoundaryRelation) {
+    return {
+      boundary: `area(${3600000000 + area.osmId})->.searchArea;`,
+      filter: "(area.searchArea)",
+    };
+  }
+  const bbox = `${area.south},${area.west},${area.north},${area.east}`;
+  return { boundary: "", filter: `(${bbox})` };
+}
+
+async function fetchOverpass(area) {
+  const { boundary, filter } = getAreaFilter(area);
   const noWebsite = '["website"!~"."]["contact:website"!~"."]["url"!~"."]["contact:url"!~"."]';
   const overpassQuery = [
     "[out:json][timeout:35];",
     boundary,
-    `nwr["amenity"="restaurant"]["name"]["contact:whatsapp"]${noWebsite}${regionFilter};`,
-    "out center 200;",
+    `nwr["amenity"="restaurant"]["name"]["contact:whatsapp"]${noWebsite}${filter};`,
+    "out center 2000;",
   ].join("");
 
   let overpassData;
   let lastError = "";
-  for (const endpoint of [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-  ]) {
+  for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
       const response = await fetch(endpoint, {
         method: "POST",
@@ -98,17 +114,23 @@ async function searchOpenStreetMap(query) {
       });
       if (!response.ok) {
         lastError = `HTTP ${response.status}`;
-        if (response.status < 500 && response.status !== 429) break;
         continue;
       }
 
       const body = await response.text();
+      let data;
       try {
-        overpassData = JSON.parse(body);
-        break;
+        data = JSON.parse(body);
       } catch {
         lastError = "resposta inválida do serviço";
+        continue;
       }
+      if (data.remark) {
+        lastError = data.remark;
+        continue;
+      }
+      overpassData = data;
+      break;
     } catch (error) {
       lastError = error.message;
     }
@@ -116,17 +138,19 @@ async function searchOpenStreetMap(query) {
   if (!overpassData) {
     throw new Error(`Os serviços do OpenStreetMap estão indisponíveis (${lastError || "sem resposta"}). Tente novamente mais tarde.`);
   }
-  if (overpassData.remark) throw new Error(`O Overpass não concluiu a consulta: ${overpassData.remark}`);
 
+  return overpassData;
+}
+
+function extractPlaces(overpassData, area) {
   const uniquePlaces = new Map();
   for (const element of overpassData.elements || []) {
     const tags = element.tags || {};
     const whatsapp = tags["contact:whatsapp"] || "";
-    const whatsappDigits = whatsapp.replace(/\D/g, "");
-    const phone = whatsappDigits.length >= 8 ? whatsapp : tags["contact:phone"] || tags.phone || "";
-    const phoneDigits = phone.split(";")[0].replace(/\D/g, "");
+    const phone = whatsapp.split(";")[0].trim();
+    const phoneDigits = phone.replace(/\D/g, "");
     const hasWebsite = Boolean(tags.website || tags["contact:website"] || tags.url || tags["contact:url"]);
-    if (!tags.name || hasWebsite || !whatsapp || phoneDigits.length < 8) continue;
+    if (!tags.name || hasWebsite || !whatsapp || phoneDigits.length < 8 || phoneDigits.length > 15) continue;
 
     const addressParts = [
       [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean).join(", "),
@@ -158,23 +182,68 @@ async function searchOpenStreetMap(query) {
     if (!existing || place.score > existing.score) uniquePlaces.set(phoneDigits, place);
   }
 
-  const places = [...uniquePlaces.values()].sort((a, b) => b.score - a.score);
-  searchCache.set(cacheKey, places);
-  return places;
+  return [...uniquePlaces.values()].sort((a, b) => b.score - a.score);
+}
+
+async function searchOpenStreetMap(query) {
+  const searchMatch = query.match(/^restaurantes?\s+em\s+(.+)$/i);
+  if (!searchMatch) throw new Error("Use o formato “Restaurantes em cidade, estado”.");
+
+  const location = searchMatch[1].trim();
+  const cacheKey = normalizeText(location);
+  if (searchCache.has(cacheKey)) return searchCache.get(cacheKey);
+
+  const city = await geocodeLocation(location);
+  let cityPlaces = [];
+  let citySearchError;
+  try {
+    cityPlaces = extractPlaces(await fetchOverpass(city), city);
+  } catch (error) {
+    citySearchError = error;
+  }
+  if (cityPlaces.length >= MINIMUM_RESULTS) {
+    const result = { places: cityPlaces, areaLabel: location, expanded: false };
+    searchCache.set(cacheKey, result);
+    return result;
+  }
+
+  let result;
+  let expansionError = "";
+  const stateName = city.address.state;
+  const countryName = city.address.country;
+  if (stateName && countryName) {
+    try {
+      const state = await geocodeLocation(`${stateName}, ${countryName}`);
+      if (state.osmType === "relation" && Number.isSafeInteger(state.osmId)) {
+        result = {
+          places: extractPlaces(await fetchOverpass(state), state),
+          areaLabel: state.address.state || stateName,
+          expanded: true,
+        };
+      } else {
+        expansionError = "não encontrei o limite administrativo do estado";
+      }
+    } catch (error) {
+      expansionError = error.message;
+    }
+  }
+
+  if (!result) {
+    if (citySearchError && cityPlaces.length === 0) throw citySearchError;
+    result = {
+      places: cityPlaces,
+      areaLabel: location,
+      expanded: false,
+      expansionError,
+    };
+  }
+
+  searchCache.set(cacheKey, result);
+  return result;
 }
 
 async function searchPlaces(query) {
-  if (location.hostname.endsWith(".github.io")) return searchOpenStreetMap(query);
-
-  const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
-  let data;
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("Não foi possível acessar a busca. Inicie o servidor com `npm start` e abra http://localhost:3000.");
-  }
-  if (!response.ok) throw new Error(data.error || "Não foi possível concluir a busca.");
-  return data.places;
+  return searchOpenStreetMap(query);
 }
 
 function digitsForWhatsApp(phone) {
@@ -278,9 +347,11 @@ function renderPlace(place) {
     }
 
     article.remove();
-    const remaining = resultsElement.querySelectorAll(".business-card").length;
-    countElement.textContent = `(${remaining} disponíveis)`;
-    if (remaining === 0) {
+    availablePlaceCount -= 1;
+    visiblePlaceCount -= 1;
+    countElement.textContent = `(${availablePlaceCount} disponíveis)`;
+    updateResultsSummary();
+    if (availablePlaceCount === 0) {
       showMessage("Você já marcou todos os restaurantes desta busca como contatados.", "empty-state");
     }
   });
@@ -299,6 +370,33 @@ function showMessage(text, kind) {
   messageElement.hidden = false;
 }
 
+function updateResultsSummary() {
+  const placeCount = currentPlaces.length;
+  const coverage = currentSearchInfo.expanded
+    ? `em todo o estado de ${currentSearchInfo.areaLabel}`
+    : `em ${currentSearchInfo.areaLabel}`;
+  const expansionWarning = currentSearchInfo.expansionError
+    ? ` A busca estadual não pôde ser concluída: ${currentSearchInfo.expansionError}.`
+    : "";
+  summaryElement.textContent = `Exibindo ${visiblePlaceCount} de ${placeCount} restaurantes encontrados ${coverage}. O WhatsApp está listado no OSM, mas o número não foi validado como conta ativa.${expansionWarning}`;
+  summaryElement.hidden = placeCount === 0;
+  loadMoreButton.hidden = nextPlaceIndex >= placeCount;
+  if (!loadMoreButton.hidden) {
+    const remaining = placeCount - nextPlaceIndex;
+    loadMoreButton.textContent = `Carregar mais ${Math.min(PAGE_SIZE, remaining)}`;
+  }
+}
+
+function renderNextPage() {
+  const nextPlaces = currentPlaces.slice(nextPlaceIndex, nextPlaceIndex + PAGE_SIZE);
+  const fragment = document.createDocumentFragment();
+  nextPlaces.forEach((place) => fragment.append(renderPlace(place)));
+  resultsElement.append(fragment);
+  nextPlaceIndex += nextPlaces.length;
+  visiblePlaceCount += nextPlaces.length;
+  updateResultsSummary();
+}
+
 try {
   const storedIds = JSON.parse(localStorage.getItem(contactedStorageKey) || "[]");
   if (!Array.isArray(storedIds) || storedIds.some((id) => typeof id !== "string")) {
@@ -315,27 +413,40 @@ form.addEventListener("submit", async (event) => {
   const query = queryInput.value.trim();
   resultsElement.replaceChildren();
   countElement.textContent = "";
+  summaryElement.hidden = true;
+  loadMoreButton.hidden = true;
+  currentPlaces = [];
+  currentSearchInfo = { areaLabel: "", expanded: false };
+  nextPlaceIndex = 0;
+  visiblePlaceCount = 0;
+  availablePlaceCount = 0;
   searchButton.disabled = true;
   searchButton.innerHTML = "<span>Buscando...</span><span aria-hidden=\"true\">…</span>";
   showMessage("Buscando restaurantes no OpenStreetMap…", "loading-state");
 
   try {
-    const places = await searchPlaces(query);
+    const searchResult = await searchPlaces(query);
 
     messageElement.hidden = true;
-    const availablePlaces = places.filter((place) => !contactedIds.has(place.id));
-    if (availablePlaces.length === 0) {
-      const emptyText = places.length
+    currentPlaces = searchResult.places.filter((place) => !contactedIds.has(place.id));
+    currentSearchInfo = {
+      areaLabel: searchResult.areaLabel,
+      expanded: searchResult.expanded,
+      expansionError: searchResult.expansionError || "",
+    };
+    availablePlaceCount = currentPlaces.length;
+    if (availablePlaceCount === 0) {
+      const emptyText = searchResult.places.length
         ? "Você já marcou todos os restaurantes desta busca como contatados."
-        : "Nenhum restaurante com WhatsApp informado e sem site listado foi encontrado no OpenStreetMap. Tente outra região.";
+        : searchResult.expansionError
+          ? `Não foi possível concluir a busca em todo o estado: ${searchResult.expansionError}. Tente novamente mais tarde.`
+          : "Nenhum restaurante com WhatsApp informado e sem site listado foi encontrado na cidade nem no restante do estado no OpenStreetMap.";
       showMessage(emptyText, "empty-state");
       return;
     }
 
-    countElement.textContent = `(${availablePlaces.length} disponíveis)`;
-    const fragment = document.createDocumentFragment();
-    availablePlaces.forEach((place) => fragment.append(renderPlace(place)));
-    resultsElement.append(fragment);
+    countElement.textContent = `(${availablePlaceCount} disponíveis)`;
+    renderNextPage();
   } catch (error) {
     showMessage(error.message, "error-state");
   } finally {
@@ -343,6 +454,8 @@ form.addEventListener("submit", async (event) => {
     searchButton.innerHTML = "<span>Buscar empresas</span><span aria-hidden=\"true\">→</span>";
   }
 });
+
+loadMoreButton.addEventListener("click", renderNextPage);
 
 document.querySelectorAll(".hint").forEach((button) => {
   button.addEventListener("click", () => {
