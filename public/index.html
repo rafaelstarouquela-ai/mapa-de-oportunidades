@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7f4">
+    <title>Mapa de Oportunidades</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Mapa de Oportunidades, início">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span>mapa<span class="brand-light">.oportunidades</span></span>
+      </a>
+      <span class="topbar-note"><span class="live-dot"></span> Prospecção local inteligente</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> ENCONTRE SEU PRÓXIMO CLIENTE</p>
+          <h1>Negócios locais.<br><span>Novas oportunidades.</span></h1>
+          <p class="hero-description">
+            Encontre restaurantes sem site cadastrado e com WhatsApp listado no OpenStreetMap.
+          </p>
+        </div>
+        <div class="hero-stamp" aria-hidden="true">
+          <span class="stamp-icon">↗</span>
+          <span>PROSPECÇÃO<br>COM PROPÓSITO</span>
+        </div>
+      </section>
+
+      <section class="search-panel" aria-label="Buscar restaurantes">
+        <div class="search-heading">
+          <div class="search-icon" aria-hidden="true">⌕</div>
+          <div>
+            <h2>Onde vamos procurar?</h2>
+            <p>Exibimos somente restaurantes com WhatsApp informado no OpenStreetMap.</p>
+          </div>
+        </div>
+        <form id="search-form">
+          <label class="sr-only" for="query">Tipo de negócio e localização</label>
+          <div class="input-wrap">
+            <span aria-hidden="true">⌕</span>
+            <input id="query" name="query" value="Restaurantes em Curitiba, PR" placeholder="Ex.: Restaurantes em Curitiba, PR" minlength="3" maxlength="200" required>
+            <button type="submit" id="search-button"><span>Buscar empresas</span><span aria-hidden="true">→</span></button>
+          </div>
+          <div class="search-hints">
+            <span>CIDADES SUGERIDAS</span>
+            <button class="hint" type="button" data-query="Restaurantes em Curitiba, PR">Curitiba, PR</button>
+            <button class="hint" type="button" data-query="Restaurantes em São Paulo, SP">São Paulo, SP</button>
+            <button class="hint" type="button" data-query="Restaurantes em Florianópolis, SC">Florianópolis, SC</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="results-section" aria-live="polite">
+        <div class="results-heading">
+          <div>
+            <p class="eyebrow">SEUS LEADS, EM UM SÓ LUGAR</p>
+            <h2>Restaurantes para conhecer <span id="result-count"></span></h2>
+          </div>
+          <p class="sort-label">Ordenado por <strong>sinais do perfil</strong> ↓</p>
+        </div>
+        <div id="message" class="message empty-state">
+          <span class="empty-icon" aria-hidden="true">⌖</span>
+          <strong>Seu próximo cliente pode estar por perto.</strong>
+          <span>Busque uma cidade para encontrar restaurantes sem site listado e com WhatsApp informado no OSM.</span>
+        </div>
+        <div id="results" class="results-grid"></div>
+      </section>
+
+      <aside class="score-note">
+        <span class="note-icon" aria-hidden="true">i</span>
+        <p><strong>Como funciona a prioridade?</strong> Só entram fichas com WhatsApp informado e sem site cadastrado no OpenStreetMap. O perfil considera horário, endereço, tipo de cozinha e delivery/retirada para ordenar oportunidades; não prevê intenção de compra. Dados colaborativos podem estar incompletos ou desatualizados, e um WhatsApp cadastrado não garante que o número ainda esteja ativo. “Já contatei” salva o histórico neste navegador e oculta esses restaurantes nas próximas buscas.</p>
+      </aside>
+    </main>
+
+    <footer>
+      <span>MAPA DE OPORTUNIDADES</span>
+      <span>Dados © contribuidores do OpenStreetMap · Sem chave de API</span>
+    </footer>
+    <script src="./app.js" defer></script>
+  </body>
+</html>
