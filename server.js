@@ -16,8 +16,9 @@ const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, "public");
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 const OVERPASS_URLS = [
-  "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter",
+  "https://ovp.dresel.systems/api-sa/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+  "https://maps.vk.com/osm/tools/overpass/api/interpreter",
 ];
 const geocodeCache = new Map();
 const searchCache = new Map();
@@ -144,7 +145,12 @@ async function searchRestaurants(location) {
 
       const body = await response.text();
       try {
-        overpassData = JSON.parse(body);
+        const data = JSON.parse(body);
+        if (data.remark) {
+          lastOverpassError = data.remark;
+          continue;
+        }
+        overpassData = data;
         break;
       } catch {
         lastOverpassError = "resposta inválida do serviço";

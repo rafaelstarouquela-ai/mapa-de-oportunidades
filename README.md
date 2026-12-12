@@ -6,6 +6,8 @@ Busca restaurantes com WhatsApp informado e sem site cadastrado no OpenStreetMap
 
 Acesse [Mapa de Oportunidades](https://rafaelstarouquela-ai.github.io/mapa-de-oportunidades/). No GitHub Pages, a busca roda no navegador e consulta diretamente os serviços públicos do OpenStreetMap; não é necessário instalar Node.js.
 
+Quando a cidade tiver menos de 100 fichas elegíveis, a busca é ampliada para todo o estado. Os resultados aparecem em lotes de até 100 com a opção “Carregar mais”. A quantidade não é garantida: só entram telefones de WhatsApp listados no OSM, e o cadastro não confirma que a conta esteja ativa.
+
 ## Executar
 
 - Requer Node.js 18 ou superior e acesso à internet.
